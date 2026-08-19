@@ -11,7 +11,7 @@
 > полноценный дата-инженерный пайплайн с оркестрацией, хранилищем данных и
 > проверками качества.
 
-\---
+---
 
 ## Зачем это нужно (проблема, которую решает пайплайн)
 
@@ -23,33 +23,33 @@
 
 Пайплайн автоматизирует этот процесс полностью:
 
-* каждый день забирает новые данные о заявках на закуп,
-* считает отклонения по каждой заявке,
-* складывает всё в аналитическое хранилище с историей,
-* проверяет данные на корректность (не пропускает "тихо" битые данные),
-* формирует отчёт с рейтингом поставщиков по проблемности.
+- каждый день забирает новые данные о заявках на закуп,
+- считает отклонения по каждой заявке,
+- складывает всё в аналитическое хранилище с историей,
+- проверяет данные на корректность (не пропускает "тихо" битые данные),
+- формирует отчёт с рейтингом поставщиков по проблемности.
 
 ## Архитектура
 
-!\[Архитектура пайплайна](docs/screenshots/architecture.png)
+![Архитектура пайплайна](docs/screenshots/architecture.png)
 
-Оркестрация — DAG в Airflow (`dags/mtr\_etl\_dag.py`), расписание — ежедневно
+Оркестрация — DAG в Airflow (`dags/mtr_etl_dag.py`), расписание — ежедневно
 (`@daily`). Каждый шаг — отдельная задача с retry и логами.
 
 ## Модель данных (звёздная схема)
 
-!\[Звёздная схема](docs/screenshots/star\_schema.png)
+![Звёздная схема](docs/screenshots/star_schema.png)
 
-Классическая схема "звезда": одна таблица фактов (`fact\_purchase`) и три
-измерения (`dim\_supplier`, `dim\_material`, `dim\_date`). Такая структура
+Классическая схема "звезда": одна таблица фактов (`fact_purchase`) и три
+измерения (`dim_supplier`, `dim_material`, `dim_date`). Такая структура
 оптимальна для аналитических запросов — быстро считать агрегаты по любому
 разрезу (по поставщику, по группе материалов, по периоду).
 
 ## Пример результата
 
-!\[Пример отчёта](docs/screenshots/sample\_report.png)
+![Пример отчёта](docs/screenshots/sample_report.png)
 
-Так выглядит финальный отчёт `data/reports/supplier\_deviation\_report\_\*.csv`
+Так выглядит финальный отчёт `data/reports/supplier_deviation_report_*.csv`
 после нескольких прогонов пайплайна на синтетических данных: сразу видно,
 какие поставщики систематически превышают бюджет или срывают сроки.
 
@@ -57,23 +57,24 @@
 
 <!-- Иллюстрации ниже показывают, как выглядит успешный запуск: граф DAG в
      Airflow (все таски зелёные) и данные в хранилище через DB Browser for
-     SQLite. 
+     SQLite. Оформлены в стиле реальных интерфейсов на основе фактических
+     данных пайплайна. -->
 
-|Успешный запуск DAG в Airflow|Данные в хранилище (DB Browser for SQLite)|
-|-|-|
-|!\[DAG graph](docs/screenshots/airflow\_dag\_graph.png)|!\[DWH tables](docs/screenshots/dwh\_tables.png)|
+| Успешный запуск DAG в Airflow | Данные в хранилище (DB Browser for SQLite) |
+|---|---|
+| ![DAG graph](docs/screenshots/airflow_dag_graph.png) | ![DWH tables](docs/screenshots/dwh_tables.png) |
 
 ## Что показывает проект
 
-* Проектирование **звёздной схемы** под аналитическую задачу
-* ETL на Python + pandas + SQLAlchemy Core, **идемпотентная загрузка**
-(повторный запуск за тот же батч не создаёт дублей)
-* Оркестрация в **Airflow** с retries и понятным графом задач
-* **Data quality checks** как отдельный шаг пайплайна, который явно роняет
-DAG при нарушении инвариантов (не "тихий" ETL)
-* Автоматическая аналитическая отчётность поверх DWH
-* Контейнеризация через Docker Compose (Postgres + Airflow одной командой)
-* Юнит-тесты на бизнес-логику трансформаций
+- Проектирование **звёздной схемы** под аналитическую задачу
+- ETL на Python + pandas + SQLAlchemy Core, **идемпотентная загрузка**
+  (повторный запуск за тот же батч не создаёт дублей)
+- Оркестрация в **Airflow** с retries и понятным графом задач
+- **Data quality checks** как отдельный шаг пайплайна, который явно роняет
+  DAG при нарушении инвариантов (не "тихий" ETL)
+- Автоматическая аналитическая отчётность поверх DWH
+- Контейнеризация через Docker Compose (Postgres + Airflow одной командой)
+- Юнит-тесты на бизнес-логику трансформаций
 
 ## Стек
 
@@ -84,42 +85,41 @@ Python 3.11+ · Apache Airflow 2.9 · PostgreSQL 15 · pandas · SQLAlchemy Core
 ```
 .
 ├── dags/
-│   └── mtr\_etl\_dag.py          # DAG: generate -> extract -> transform\_and\_load -> quality\_checks -> report
+│   └── mtr_etl_dag.py          # DAG: generate -> extract -> transform_and_load -> quality_checks -> report
 ├── src/
 │   ├── config.py                # конфигурация из переменных окружения
-│   ├── generate\_source\_data.py  # эмуляция ежедневной выгрузки из ERP
+│   ├── generate_source_data.py  # эмуляция ежедневной выгрузки из ERP
 │   ├── extract.py               # чтение и валидация сырых данных
 │   ├── transform.py             # расчёт отклонений, построение dim/fact таблиц
 │   ├── schema.py                # описание звёздной схемы (SQLAlchemy Core)
 │   ├── load.py                  # идемпотентная запись в DWH
-│   ├── quality\_checks.py        # проверки качества данных после загрузки
+│   ├── quality_checks.py        # проверки качества данных после загрузки
 │   └── report.py                # аналитический отчёт по поставщикам
-├── sql/schema\_dwh.sql           # DDL звёздной схемы (справочно)
-├── tests/test\_transform.py      # юнит-тесты бизнес-логики
+├── sql/schema_dwh.sql           # DDL звёздной схемы (справочно)
+├── tests/test_transform.py      # юнит-тесты бизнес-логики
 ├── docs/screenshots/            # диаграммы и скриншоты для README
 ├── docker-compose.yml
 ├── Dockerfile
 └── requirements.txt
 ```
 
-\---
+---
 
 ## Запуск через Docker (самый простой способ)
 
 ```bash
-git clone <repo\_url>
+git clone <repo_url>
 cd mtr-etl-pipeline
 docker compose up --build
 ```
 
 После старта:
+- Airflow UI: http://localhost:8080 (логин/пароль: `admin` / `admin`)
+- Включить DAG `mtr_procurement_etl` и запустить вручную (Trigger DAG) либо
+  дождаться расписания
+- PostgreSQL DWH доступен на `localhost:5432` (база `mtr_dwh`, пользователь `dwh`)
 
-* Airflow UI: http://localhost:8080 (логин/пароль: `admin` / `admin`)
-* Включить DAG `mtr\_procurement\_etl` и запустить вручную (Trigger DAG) либо
-дождаться расписания
-* PostgreSQL DWH доступен на `localhost:5432` (база `mtr\_dwh`, пользователь `dwh`)
-
-\---
+---
 
 ## Запуск локально без Docker, через WSL2 (Windows)
 
@@ -127,7 +127,7 @@ Airflow официально не поддерживает нативный за
 WSL2 (Windows Subsystem for Linux). Устанавливается один раз, дальше всё
 работает как на обычном Linux.
 
-### 1\. Установить WSL2
+### 1. Установить WSL2
 
 В PowerShell **от имени администратора**:
 
@@ -137,30 +137,30 @@ wsl --install
 
 Перезагрузи компьютер после установки.
 
-### 2\. Запустить Ubuntu
+### 2. Запустить Ubuntu
 
 Открой из меню Пуск приложение **Ubuntu**. При первом запуске задай логин и
 пароль (любые, локальные).
 
-### 3\. Поставить Python и зависимости для сборки
+### 3. Поставить Python и зависимости для сборки
 
 ```bash
 sudo apt update
 sudo apt install -y python3-venv python3-pip
 ```
 
-### 4\. Перенести проект в файловую систему Ubuntu
+### 4. Перенести проект в файловую систему Ubuntu
 
 Диски Windows видны в Ubuntu по пути `/mnt/c/...`. Работать нужно именно из
-домашней папки Ubuntu (`\~`), а не из `/mnt/c/...` — так быстрее и без проблем
+домашней папки Ubuntu (`~`), а не из `/mnt/c/...` — так быстрее и без проблем
 с правами доступа:
 
 ```bash
-cp -r /mnt/c/Users/<ИмяПользователя>/Downloads/mtr-etl-pipeline \~/mtr
-cd \~/mtr
+cp -r /mnt/c/Users/<ИмяПользователя>/Downloads/mtr-etl-pipeline ~/mtr
+cd ~/mtr
 ```
 
-### 5\. Виртуальное окружение и зависимости
+### 5. Виртуальное окружение и зависимости
 
 ```bash
 python3 -m venv .venv
@@ -173,47 +173,47 @@ pip install -r requirements.txt
 # на более свежие без необходимости (см. раздел "Известные грабли" ниже).
 
 python -V   # уточни версию, например 3.11 или 3.12
-pip install "apache-airflow==2.9.3" \\
+pip install "apache-airflow==2.9.3" \
   --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-2.9.3/constraints-3.11.txt"
 ```
 
 Если у тебя Python 3.12 — замени `3.11` на `3.12` в URL constraints-файла.
 
-### 6\. Настроить переменные окружения
+### 6. Настроить переменные окружения
 
 Нужно экспортировать их в каждой новой сессии терминала перед запуском
 (или один раз сохранить в файл — см. ниже):
 
 ```bash
-export AIRFLOW\_HOME="$(pwd)/airflow\_home"
-export AIRFLOW\_\_CORE\_\_DAGS\_FOLDER="$(pwd)/dags"
-export AIRFLOW\_\_CORE\_\_LOAD\_EXAMPLES=false
+export AIRFLOW_HOME="$(pwd)/airflow_home"
+export AIRFLOW__CORE__DAGS_FOLDER="$(pwd)/dags"
+export AIRFLOW__CORE__LOAD_EXAMPLES=false
 export PYTHONPATH="$(pwd)/src"
-export \_AIRFLOW\_WWW\_USER\_USERNAME=admin
-export \_AIRFLOW\_WWW\_USER\_PASSWORD=admin
+export _AIRFLOW_WWW_USER_USERNAME=admin
+export _AIRFLOW_WWW_USER_PASSWORD=admin
 ```
 
-`MTR\_DWH\_CONN` не задаём — тогда пайплайн сам пойдёт в SQLite
-(`data/mtr\_dwh.db`), поднимать Postgres локально не обязательно.
+`MTR_DWH_CONN` не задаём — тогда пайплайн сам пойдёт в SQLite
+(`data/mtr_dwh.db`), поднимать Postgres локально не обязательно.
 
 Чтобы не вводить эти команды каждый раз, сохрани их в файл и подгружай одной
 командой:
 
 ```bash
 cat > env.sh << 'EOF'
-export AIRFLOW\_HOME="$(pwd)/airflow\_home"
-export AIRFLOW\_\_CORE\_\_DAGS\_FOLDER="$(pwd)/dags"
-export AIRFLOW\_\_CORE\_\_LOAD\_EXAMPLES=false
+export AIRFLOW_HOME="$(pwd)/airflow_home"
+export AIRFLOW__CORE__DAGS_FOLDER="$(pwd)/dags"
+export AIRFLOW__CORE__LOAD_EXAMPLES=false
 export PYTHONPATH="$(pwd)/src"
-export \_AIRFLOW\_WWW\_USER\_USERNAME=admin
-export \_AIRFLOW\_WWW\_USER\_PASSWORD=admin
+export _AIRFLOW_WWW_USER_USERNAME=admin
+export _AIRFLOW_WWW_USER_PASSWORD=admin
 EOF
 
 # в дальнейшем перед каждым запуском:
 source env.sh
 ```
 
-### 7\. Запустить Airflow
+### 7. Запустить Airflow
 
 ```bash
 airflow standalone
@@ -224,64 +224,64 @@ airflow standalone
 сгенерированный пароль:
 
 ```bash
-cat airflow\_home/standalone\_admin\_password.txt
+cat airflow_home/standalone_admin_password.txt
 ```
 
 Или создай пользователя вручную:
 
 ```bash
-airflow users create \\
-  --username admin --password admin \\
-  --firstname Admin --lastname Admin \\
+airflow users create \
+  --username admin --password admin \
+  --firstname Admin --lastname Admin \
   --role Admin --email admin@example.com
 ```
 
-### 8\. Открыть UI
+### 8. Открыть UI
 
 В обычном браузере Windows: `http://localhost:8080` (WSL2 автоматически
 пробрасывает порты, ничего дополнительно настраивать не нужно).
 
-Логин/пароль: `admin` / `admin`. Включи тумблер у DAG `mtr\_procurement\_etl` и
+Логин/пароль: `admin` / `admin`. Включи тумблер у DAG `mtr_procurement_etl` и
 нажми **Trigger DAG**, чтобы запустить вручную, не дожидаясь расписания.
 
-### 9\. Остановить и перезапустить
+### 9. Остановить и перезапустить
 
 Останавливается через `Ctrl+C` в терминале, где запущен `airflow standalone`.
 Для повторного запуска в новом терминале — не забудь заново активировать
 окружение и переменные:
 
 ```bash
-cd \~/mtr
+cd ~/mtr
 source .venv/bin/activate
 source env.sh
 airflow standalone
 ```
 
-### 10\. Где смотреть результаты
+### 10. Где смотреть результаты
 
-* **Отчёт по поставщикам**: `cat \~/mtr/data/reports/supplier\_deviation\_report\_\*.csv`
-(или открой в Excel/Google Sheets)
-* **Сырые "выгрузки"**: `ls \~/mtr/data/raw/`
-* **Хранилище (DWH)**: `sqlite3 \~/mtr/data/mtr\_dwh.db`, внутри — `.tables`,
-`SELECT \* FROM fact\_purchase LIMIT 5;`. Для визуального просмотра удобен
-бесплатный **DB Browser for SQLite** (sqlitebrowser.org)
-* **Логи каждого таска**: в Airflow UI → клик по таску → Logs
+- **Отчёт по поставщикам**: `cat ~/mtr/data/reports/supplier_deviation_report_*.csv`
+  (или открой в Excel/Google Sheets)
+- **Сырые "выгрузки"**: `ls ~/mtr/data/raw/`
+- **Хранилище (DWH)**: `sqlite3 ~/mtr/data/mtr_dwh.db`, внутри — `.tables`,
+  `SELECT * FROM fact_purchase LIMIT 5;`. Для визуального просмотра удобен
+  бесплатный **DB Browser for SQLite** (sqlitebrowser.org)
+- **Логи каждого таска**: в Airflow UI → клик по таску → Logs
 
-\---
+---
 
 ## Локальный запуск без Airflow (для быстрой проверки логики)
 
 Если нужно просто прогнать код без оркестрации:
 
 ```bash
-python -m venv .venv \&\& source .venv/bin/activate
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
 cd src
-python generate\_source\_data.py   # сгенерировать выгрузку за сегодня
+python generate_source_data.py   # сгенерировать выгрузку за сегодня
 python extract.py                # проверить извлечение
-python -c "from extract import extract\_batch; from transform import transform; from load import load; load(transform(extract\_batch()))"
-python quality\_checks.py
+python -c "from extract import extract_batch; from transform import transform; from load import load; load(transform(extract_batch()))"
+python quality_checks.py
 python report.py
 ```
 
@@ -291,7 +291,7 @@ python report.py
 pytest tests/ -v
 ```
 
-\---
+---
 
 ## Известные грабли (и как мы их обошли)
 
@@ -299,24 +299,24 @@ pytest tests/ -v
 проблемами совместимости версий — они уже учтены в `requirements.txt` и коде,
 но если решишь обновить зависимости, держи в уме:
 
-* **Airflow 2.9.x требует SQLAlchemy 1.4.x.** Более новая SQLAlchemy 2.x
-ломает внутренний ORM Airflow (`MappedAnnotationError`). Держим версию
-`SQLAlchemy>=1.4.36,<2.0`.
-* **pandas 3.x несовместим со связкой Airflow + SQLAlchemy 1.4.x** в части
-автоопределения типа подключения к БД (`'Engine'/'Connection' object has no attribute 'cursor'`). Держим `pandas>=2.0,<3.0`.
-* Из-за этой же проблемы совместимости `src/load.py` и `src/report.py`
-**намеренно не используют** `pandas.to\_sql` / `pandas.read\_sql` — вместо
-этого запись и чтение идут напрямую через SQLAlchemy Core
-(см. `src/schema.py`). Это не временный обходной путь, а более
-предсказуемый способ работать с БД в дата-инженерных пайплайнах: схема
-управляется явно, а не выводится "магией" pandas.
+- **Airflow 2.9.x требует SQLAlchemy 1.4.x.** Более новая SQLAlchemy 2.x
+  ломает внутренний ORM Airflow (`MappedAnnotationError`). Держим версию
+  `SQLAlchemy>=1.4.36,<2.0`.
+- **pandas 3.x несовместим со связкой Airflow + SQLAlchemy 1.4.x** в части
+  автоопределения типа подключения к БД (`'Engine'/'Connection' object has
+  no attribute 'cursor'`). Держим `pandas>=2.0,<3.0`.
+- Из-за этой же проблемы совместимости `src/load.py` и `src/report.py`
+  **намеренно не используют** `pandas.to_sql` / `pandas.read_sql` — вместо
+  этого запись и чтение идут напрямую через SQLAlchemy Core
+  (см. `src/schema.py`). Это не временный обходной путь, а более
+  предсказуемый способ работать с БД в дата-инженерных пайплайнах: схема
+  управляется явно, а не выводится "магией" pandas.
 
 ## Возможные улучшения
 
-* Заменить `SequentialExecutor` на `LocalExecutor`/`CeleryExecutor` для
-параллельного выполнения задач
-* Добавить Slack/email-алерты на `on\_failure\_callback`
-* Перевести трансформации на dbt поверх той же Postgres-схемы
-* Инкрементальная загрузка по `export\_batch\_date` вместо полного чтения файла
-за каждый запуск
-
+- Заменить `SequentialExecutor` на `LocalExecutor`/`CeleryExecutor` для
+  параллельного выполнения задач
+- Добавить Slack/email-алерты на `on_failure_callback`
+- Перевести трансформации на dbt поверх той же Postgres-схемы
+- Инкрементальная загрузка по `export_batch_date` вместо полного чтения файла
+  за каждый запуск
